@@ -3,8 +3,6 @@ Adapted Sequential Diffusion for implied-volatility surface simulation
 """
 
 from adapted_sequential_diffusion.sequential_diffusion import (
-    Unet,
-    GaussianDiffusion,
     SequentialGaussianDiffusion,
     ConditionalTransformer,
     Trainer,

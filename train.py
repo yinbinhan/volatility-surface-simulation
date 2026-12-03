@@ -22,32 +22,6 @@ from adapted_sequential_diffusion.sequential_diffusion import (
 )
 import config.config as config
 
-def get_dim_mults_for_size(height, width):
-    """
-    Determine appropriate dimension multipliers for UNet based on input dimensions.
-    The dimensions must be divisible by the maximum downsampling factor.
-    
-    Args:
-        height: Height of input
-        width: Width of input
-        
-    Returns:
-        Tuple of dimension multipliers suitable for the input size
-    """
-    # Calculate the maximum downsampling factor possible
-    min_dim = min(height, width)
-    
-    if min_dim >= 32:
-        return config.DIM_MULTS_LARGE  # Standard for large inputs
-    elif min_dim >= 16:
-        return config.DIM_MULTS_MEDIUM  # For medium inputs
-    elif min_dim >= 8:
-        return config.DIM_MULTS_SMALL   # For small inputs
-    elif min_dim >= 4:
-        return config.DIM_MULTS_TINY    # For very small inputs
-    else:
-        return config.DIM_MULTS_MINIMAL # Minimal case
-
 def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, save_timesteps=None, num_features=None, window_start=0, window_length=None, conditioning_path=None, conditioning_length=None, checkpoint_path=None, skip_training=False, cli_args=None):
     """
     Train the diffusion model using a specific data file

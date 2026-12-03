@@ -163,7 +163,7 @@ def main():
         axes[i, 0].legend(fontsize=8)
         allv = np.concatenate([per["Data"], per["AD-Seq"]])
         allv = allv[np.isfinite(allv)]
-        bins = np.linspace(allv.min(), np.percentile(allv, 99.5), 50)
+        bins = np.linspace(allv.min(), allv.max(), 50)
         for name, col in (("Data", "gray"), ("AD-Seq", "C0")):
             axes[i, 1].hist(per[name][np.isfinite(per[name])], bins=bins, density=True, alpha=0.5, color=col, label=name)
         axes[i, 1].set_xlabel("per-surface mean absolute error"); axes[i, 1].set_ylabel("density")

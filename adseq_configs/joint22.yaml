@@ -1,0 +1,37 @@
+# Joint log-IV + market call mid C/S + broadcast return, 22-day windows, each day one vector of 297 features
+# (data: make_adseq_joint_data.py). Normalization per (position, feature) over samples, as the paper run.
+# Transformer width 256, 8 layers, 4 heads, as the paper run. Diffusion, optimizer and sampler are adseq
+# defaults, not the paper's settings (paper: 200-step cosine DDPM, 200-step DDPM sampler, AdamW lr 7e-5,
+# batch 256, 1000 epochs).
+model:
+  d_in: 297
+  dim: 256
+  depth: 8
+  heads: 4
+  ff_mult: 4
+  dropout: 0.0
+  window: null
+diffusion:
+  schedule: cosine
+  parameterization: v
+  loss_weight: none
+train:
+  data_path: data/joint_22_adseq/train.npy
+  normalization: per_position
+  batch_size: 256
+  noise_samples: 4
+  lr: 3.0e-4
+  warmup_steps: 1000
+  max_steps: 20000
+  ema_decay: 0.999
+  precision: bf16
+  ckpt_every: 5000
+  run_dir: runs/joint22
+sample:
+  num_samples: 9384
+  batch_size: 9384
+  steps: 50
+  solver: dpmpp2m
+  prefix_path: data/joint_22_adseq/test.npy
+  prefix_len: 21
+  horizon: 1

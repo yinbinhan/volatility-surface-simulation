@@ -57,8 +57,7 @@ def iv_from_delta_surface(
     """Bilinear interpolation of IV in (impl_moneyness, days) space.
 
     impl_moneyness is computed on-the-fly as impl_strike / spot so no
-    pre-computation per date is needed.  Clamps to grid boundary rather than
-    extrapolating.  Returns at least 1e-6 to avoid downstream division errors.
+    pre-computation per date is needed.  Linearly extrapolates beyond grid boundaries (paper §4.1).  Returns at least 1e-6 to avoid downstream division errors.
     """
     side = day_df[day_df["cp_flag"] == cp_flag]
     if side.empty:
@@ -66,24 +65,41 @@ def iv_from_delta_surface(
     m_target = strike / spot
     days_arr = np.sort(side["days"].unique())
 
-    # Bracket tau in the days dimension
-    below = days_arr[days_arr <= tau_days]
-    above = days_arr[days_arr >= tau_days]
-    d_lo = float(below[-1]) if len(below) else float(days_arr[0])
-    d_hi = float(above[0])  if len(above) else float(days_arr[-1])
+    def _lin_extrap(x, xs, ys):
+        # linear interpolation with LINEAR EXTRAPOLATION beyond the ends
+        if len(xs) == 1:
+            return float(ys[0])
+        i = int(np.clip(np.searchsorted(xs, x) - 1, 0, len(xs) - 2))
+        x0, x1 = xs[i], xs[i + 1]
+        y0, y1 = ys[i], ys[i + 1]
+        if x1 == x0:
+            return float(y0)
+        return float(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+
+    # Bracket tau in the days dimension; extrapolate linearly when outside grid
+    n_days = len(days_arr)
+    if tau_days <= days_arr[0]:
+        d_lo = float(days_arr[0])
+        d_hi = float(days_arr[1]) if n_days > 1 else float(days_arr[0])
+    elif tau_days >= days_arr[-1]:
+        d_lo = float(days_arr[-2]) if n_days > 1 else float(days_arr[-1])
+        d_hi = float(days_arr[-1])
+    else:
+        d_lo = float(days_arr[days_arr <= tau_days][-1])
+        d_hi = float(days_arr[days_arr >= tau_days][0])
 
     def _mono_interp(d_val: float) -> float:
         s = side[side["days"] == d_val]
         m_vals = (s["impl_strike"].values / spot).astype(float)
         iv_vals = s["impl_volatility"].values.astype(float)
         order = np.argsort(m_vals)
-        return float(np.interp(m_target, m_vals[order], iv_vals[order]))
+        return _lin_extrap(m_target, m_vals[order], iv_vals[order])
 
     iv_lo = _mono_interp(d_lo)
     if d_lo == d_hi:
         return max(iv_lo, 1e-6)
     iv_hi = _mono_interp(d_hi)
-    w = (tau_days - d_lo) / (d_hi - d_lo)
+    w = (tau_days - d_lo) / (d_hi - d_lo)   # w<0 or w>1 => linear extrapolation in days
     return max((1.0 - w) * iv_lo + w * iv_hi, 1e-6)
 
 

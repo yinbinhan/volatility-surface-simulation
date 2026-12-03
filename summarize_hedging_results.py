@@ -68,7 +68,16 @@ def stats(Z) -> dict:
 
 
 def _covid_mask(df: pd.DataFrame) -> pd.Series:
-    d = pd.to_datetime(df["date"])
+    """Flag every row of a hedging window that starts in the Covid period.
+
+    Same rule as backtest_diffusion.py --exclude-covid: whole windows are
+    dropped, as in Cont and Vuletic (2025).
+    """
+    if "window_start" not in df.columns:
+        raise ValueError("Covid exclusion drops whole windows and needs a window_start column")
+    d = pd.to_datetime(df["window_start"])
+    if d.isna().any():
+        raise ValueError("Covid exclusion needs a window_start date on every row")
     return (d >= COVID_START) & (d <= COVID_END)
 
 

@@ -15,12 +15,16 @@ import math
 from tqdm import tqdm
 
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from adapted_sequential_diffusion.sequential_diffusion import (
     ConditionalTransformer,
     SequentialGaussianDiffusion,
     Trainer,
 )
-import config.config as config
+from adapted_sequential_diffusion import config
 
 def lr_schedule_epochs(epochs):
     """Split the epochs into linear warm-up and one cosine decay that ends at the last epoch."""

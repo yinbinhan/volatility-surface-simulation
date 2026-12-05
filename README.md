@@ -6,26 +6,15 @@ Research code for conditional simulation of daily SPX implied-volatility surface
 
 ## Repository map
 
-| Path | Purpose |
+| Path | Contents |
 |---|---|
-| `shared_grid_preprocessing.py` | Convert raw SPX option quotes into daily 11 × 9 surfaces |
-| `prepare_shared_grid_data.py` | Convert daily surfaces into rolling diffusion tensors |
-| `adapted_sequential_diffusion/` | Adapted sequential diffusion implementation |
-| `config/config.py` | Model, optimization, and sampling defaults |
-| `train.py` | Base training, conditional sampling, and run metadata |
-| `fine_tune.py` | Online LoRA fine-tuning |
-| `fold_lora.py` | Merge LoRA weights into a plain diffusion checkpoint |
-| `sample_lora.py` | Sample directly from a LoRA checkpoint |
-| `hedging.py` | Instrument panels, LASSO solver, scenario adapters, and self-checks |
-| `hedging_backtest_utils.py` | Model-neutral pricing and backtest utilities |
-| `delta_surface.py` | Delta-grid interpolation and Black-Scholes marking |
-| `implied_rate.py` | Put-call-parity net-carry estimator |
-| `backtest_diffusion.py` | Diffusion, unhedged, delta, and delta-vega evaluation |
-| `plot_surface_data.py` | Market-surface spread and arbitrage-diagnostic figures |
-| `summarize_hedging_results.py` | Aggregate hedging metrics and tables |
-| `plot_hedging_figures.py` | Hedging figures |
-| `sanity_check.py` | Window-set and result diagnostics |
-| `build_CD.py` | Build selected tables and figures from a local result bundle |
+| `adapted_sequential_diffusion/` | Adapted sequential diffusion model, LoRA fine-tuning, and `config.py` defaults |
+| `hedging/` | Instrument panels, LASSO solver, backtest utilities, delta-grid marking, and put-call-parity net carry |
+| `scripts/data/` | Convert raw SPX option quotes into daily 11 × 9 surfaces, and surfaces into rolling windows |
+| `scripts/diffusion/` | Base training, LoRA fine-tuning, LoRA folding, and sampling from a LoRA checkpoint |
+| `scripts/hedging/` | Diffusion, unhedged, delta, and delta-vega backtests, result tables, and window diagnostics |
+| `scripts/figures/` | Hedging, market-surface, and static-arbitrage figures |
+| `tests/` | CPU tests |
 
 ## Installation
 
@@ -45,11 +34,11 @@ python -m pip install -r requirements.txt
 These checks run without data or checkpoints:
 
 ~~~bash
-python implied_rate.py --self-check
-python hedging.py --solver-self-check
-python hedging.py --scenario-adapter-self-check
-python hedging.py --backtest-self-check
-python hedging.py --paper-output-self-check
+python -m hedging.implied_rate --self-check
+python -m hedging.hedging --solver-self-check
+python -m hedging.hedging --scenario-adapter-self-check
+python -m hedging.hedging --backtest-self-check
+python -m hedging.hedging --paper-output-self-check
 python -m pip install pytest
 python -m pytest tests
 ~~~
@@ -73,7 +62,7 @@ data/optionmetrics_spx_20000103_20230228/
 ### 1. Build daily surfaces
 
 ~~~bash
-python shared_grid_preprocessing.py \
+python scripts/data/shared_grid_preprocessing.py \
   --data-root data/optionmetrics_spx_20000103_20230228 \
   --output-dir data/processed_shared_grid_11x9 \
   --self-check
@@ -82,7 +71,7 @@ python shared_grid_preprocessing.py \
 ### 2. Build 22-day rolling windows
 
 ~~~bash
-python prepare_shared_grid_data.py \
+python scripts/data/prepare_shared_grid_data.py \
   --processed-dir data/processed_shared_grid_11x9 \
   --output-dir data/shared_grid_iv_22 \
   --channel-mode iv \
@@ -94,7 +83,7 @@ python prepare_shared_grid_data.py \
 ### 3. Train the base model
 
 ~~~bash
-python train.py \
+python scripts/diffusion/train.py \
   --data_path data/shared_grid_iv_22/shared_grid_30d_logiv_return.npy \
   --conditioning_path data/shared_grid_iv_22/shared_grid_30d_conditioning.npy \
   --conditioning_length 21 \
@@ -107,7 +96,7 @@ python train.py \
 ### 4. Fine-tune with the IV-based arbitrage reward
 
 ~~~bash
-python fine_tune.py \
+python scripts/diffusion/fine_tune.py \
   --checkpoint model_results/BASE_RUN/model-epoch-1000.pt \
   --data_path data/shared_grid_iv_22/shared_grid_30d_logiv_return.npy \
   --reward_mode iv_bs \
@@ -125,7 +114,7 @@ python fine_tune.py \
 Fold the LoRA checkpoint before backtesting:
 
 ~~~bash
-python fold_lora.py \
+python scripts/diffusion/fold_lora.py \
   --in model_results/fine_tuning/FT_RUN/model-step-200.pt \
   --out model_results/fine_tuning/FT_RUN/model-step-200-folded.pt \
   --rank 8 \
@@ -137,7 +126,7 @@ python fold_lora.py \
 ### 1. Estimate daily net carry
 
 ~~~bash
-python implied_rate.py \
+python -m hedging.implied_rate \
   --data-root data/optionmetrics_spx_20000103_20230228 \
   --start-year 2017 \
   --end-year 2022 \
@@ -148,7 +137,7 @@ python implied_rate.py \
 ### 2. Run diffusion hedging
 
 ~~~bash
-python backtest_diffusion.py \
+python scripts/hedging/backtest_diffusion.py \
   --checkpoint model_results/BASE_RUN/model-epoch-1000.pt \
   --train-data data/shared_grid_iv_22/shared_grid_30d_logiv_return.npy \
   --processed-dir data/processed_shared_grid_11x9 \
@@ -165,7 +154,7 @@ For the fine-tuned evaluation, pass the folded checkpoint. Add `--all-m0` to poo
 
 ## References
 
-- Minshuo Chen, Renyuan Xu, Yumin Xu, and Ruixun Zhang. [*Diffusion Factor Models: Generating High-Dimensional Returns with Factor Structure*](https://arxiv.org/abs/2504.06566), 2025. [Upstream implementation](https://github.com/xuym/diffusion-factor-model).
+- Haoyang Cao, Minshuo Chen, Yinbin Han, and Renyuan Xu. [*Diffusion Models for Adaptive Sequential Data Generation*](https://arxiv.org/abs/2606.06007), 2026.
 - Rama Cont and Milena Vuletić. [*Data-driven hedging with generative models*](https://doi.org/10.1007/s10479-025-06867-3), *Annals of Operations Research*, 2025.
 
 ## License

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from hedging import HedgePanel, UNDERLYING_CP_FLAG, UNDERLYING_OPTIONID
+from hedging.hedging import HedgePanel, UNDERLYING_CP_FLAG, UNDERLYING_OPTIONID
 
 
 MONEYNESS_GRID = np.array(

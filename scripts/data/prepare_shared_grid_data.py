@@ -153,7 +153,7 @@ def write_outputs(output_dir: Path, grid: dict, windows: np.ndarray, window_date
             for i, channel in enumerate(args.channels_list)
         },
         "recommended_train_command": (
-            "python train.py --data_path {data} --conditioning_path {cond} "
+            "python scripts/diffusion/train.py --data_path {data} --conditioning_path {cond} "
             "--conditioning_length {clen} --window_length {seq}"
         ).format(data=data_path, cond=conditioning_path, clen=args.conditioning_length, seq=args.seq_len),
     }

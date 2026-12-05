@@ -7,8 +7,9 @@ import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "diffusion"))
 
-import config.config as config  # noqa: E402
+from adapted_sequential_diffusion import config  # noqa: E402
 from adapted_sequential_diffusion.sequential_diffusion import WarmUpCosineAnnealingWarmRestarts  # noqa: E402
 from train import lr_schedule_epochs  # noqa: E402
 

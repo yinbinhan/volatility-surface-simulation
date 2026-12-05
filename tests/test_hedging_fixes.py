@@ -7,9 +7,10 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "hedging"))
 
-from delta_surface import iv_from_delta_surface  # noqa: E402
-from hedging_backtest_utils import (  # noqa: E402
+from hedging.delta_surface import iv_from_delta_surface  # noqa: E402
+from hedging.hedging_backtest_utils import (  # noqa: E402
     MONEYNESS_GRID,
     TAU_GRID,
     _bilinear_interp,

@@ -11,20 +11,24 @@ import numpy as np
 import pandas as pd
 import torch
 
-import config.config as config
-from delta_surface import (
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from adapted_sequential_diffusion import config
+from hedging.delta_surface import (
     delta_vega_contracts as _ds_greeks,
     load_delta_surface,
     price_contracts as _ds_price,
 )
 from adapted_sequential_diffusion import ConditionalTransformer, SequentialGaussianDiffusion
-from hedging import (
+from hedging.hedging import (
     BENCHMARK_VEGA_FLOOR,
     build_instrument_panel,
     select_alpha_aic,
     solve_transaction_cost_lasso,
 )
-from hedging_backtest_utils import (
+from hedging.hedging_backtest_utils import (
     assemble_total_greeks,
     assemble_total_scenarios,
     assemble_total_vector,
@@ -39,7 +43,7 @@ from hedging_backtest_utils import (
     split_hedge_universe,
     tracking_error_stats,
 )
-from implied_rate import load_rate_table, rate_lookup
+from hedging.implied_rate import load_rate_table, rate_lookup
 
 RISK_FREE = 0.0
 LAST_DROP = None  # diag: reason a window returned None

@@ -130,6 +130,13 @@ python hedging.py --backtest-self-check
 python hedging.py --paper-output-self-check
 ~~~
 
+The CPU tests in `tests/` also run without data or checkpoints:
+
+~~~bash
+python -m pip install pytest
+python -m pytest tests
+~~~
+
 ## Data
 
 The raw SPX option data are proprietary OptionMetrics data and are not distributed by this repository. Users must obtain access under their own license. Generated tensors, checkpoints, and full experiment outputs are also excluded from Git.

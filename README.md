@@ -10,10 +10,13 @@ Research code for conditional simulation of daily SPX implied-volatility surface
 |---|---|
 | `adapted_sequential_diffusion/` | Adapted sequential diffusion model, LoRA fine-tuning, and `config.py` defaults |
 | `hedging/` | Instrument panels, LASSO solver, backtest utilities, delta-grid marking, and put-call-parity net carry |
-| `scripts/data/` | Convert raw SPX option quotes into daily 11 × 9 surfaces, and surfaces into rolling windows |
+| `scripts/data/` | Convert raw SPX option quotes into daily 11 × 9 surfaces, surfaces into rolling windows, and joint windows into AD-Seq format |
 | `scripts/diffusion/` | Base training, LoRA fine-tuning, LoRA folding, and sampling from a LoRA checkpoint |
 | `scripts/hedging/` | Diffusion, unhedged, delta, and delta-vega backtests, result tables, and window diagnostics |
 | `scripts/figures/` | Hedging, market-surface, and static-arbitrage figures |
+| `scripts/joint/` | Joint IV and call-price AD-Seq training, sampling, Black-Scholes consistency evaluation, and figures |
+| `adseq/` | Vendored AD-Seq package, unmodified (upstream commit in `adseq/UPSTREAM_COMMIT`) |
+| `configs/` | AD-Seq run configs |
 | `tests/` | CPU tests |
 
 ## Installation
@@ -151,6 +154,25 @@ python scripts/hedging/backtest_diffusion.py \
 ~~~
 
 For the fine-tuned evaluation, pass the folded checkpoint. Add `--all-m0` to pool the six reference moneyness values and `--exclude-covid` for the COVID-excluded evaluation.
+
+## Joint IV and call-price workflow
+
+Joint generation of log implied volatility, relative call price C/S, and SPX log return, with a Black-Scholes consistency check of the generated surfaces.
+
+~~~bash
+python scripts/data/prepare_shared_grid_data.py \
+  --processed-dir data/processed_shared_grid_11x9 \
+  --output-dir data/joint_22 \
+  --channel-mode paper \
+  --seq-len 22 \
+  --conditioning-length 21 \
+  --self-check
+python scripts/data/make_adseq_joint_data.py --src data/joint_22 --out data/joint_22_adseq
+python scripts/joint/train.py --config configs/joint22.yaml
+python scripts/joint/sample.py --ckpt runs/joint22/checkpoints/latest.pt --out runs/joint22/test_samples.npy
+python scripts/joint/eval_bs_consistency.py --data data/joint_22_adseq --samples runs/joint22/test_samples.npy --out results/joint22
+python scripts/joint/make_joint_figures.py --run runs/joint22 --data data/joint_22_adseq --out results/joint22
+~~~
 
 ## References
 

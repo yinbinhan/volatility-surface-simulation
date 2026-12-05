@@ -18,7 +18,11 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtr
 
-from implied_rate import load_rate_table, rate_lookup
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from hedging.implied_rate import load_rate_table, rate_lookup
 
 LO, HI, ITERS = 1e-4, 5.0, 100
 TV_MIN = 1e-4

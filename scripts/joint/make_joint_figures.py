@@ -4,7 +4,7 @@ Data: realized test targets (window target day). AD-Seq: one-step-ahead samples;
 test window j. Errors: price |c - C_BS(sigma)/S| and IV |IV(c) - sigma| (eval_bs_consistency formulas),
 r = put-call-parity carry from the rate table; grid read from the data's info.json.
 
-    python make_joint_figures.py --run runs/joint22 --data data/joint_22_adseq --out results/joint22
+    python scripts/joint/make_joint_figures.py --run runs/joint22 --data data/joint_22_adseq --out results/joint22
 """
 import argparse
 import json
@@ -19,8 +19,12 @@ import pandas as pd
 from matplotlib.colors import LogNorm, Normalize
 from matplotlib.patches import Rectangle
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from eval_bs_consistency import node_errors, node_median
-from implied_rate import load_rate_table, rate_lookup
+from hedging.implied_rate import load_rate_table, rate_lookup
 
 COVID = (pd.Timestamp("2020-02-13"), pd.Timestamp("2020-07-21"))
 

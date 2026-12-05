@@ -9,6 +9,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts" / "joint"))
 
 from eval_bs_consistency import bs_call_over_s, evaluate  # noqa: E402
 
@@ -45,7 +46,7 @@ def test_joint_data_layout_and_date_split(tmp_path):
     meta = {"channels": ["log_iv", "call_mid_over_s", "log_return_broadcast"],
             "tau_grid": TAU_GRID, "moneyness_grid": M_GRID}
     (src / "shared_grid_30d_metadata.json").write_text(json.dumps(meta))
-    subprocess.run([sys.executable, str(ROOT / "make_adseq_joint_data.py"), "--src", str(src), "--out", str(out)],
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "data" / "make_adseq_joint_data.py"), "--src", str(src), "--out", str(out)],
                    check=True, capture_output=True)
     train, test = np.load(out / "train.npy"), np.load(out / "test.npy")
     assert train.shape == (1, seq, 297) and test.shape == (2, seq, 297)

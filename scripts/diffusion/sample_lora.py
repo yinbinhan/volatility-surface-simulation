@@ -7,7 +7,11 @@ import numpy as np
 import torch
 from tqdm.auto import tqdm
 
-import config.config as config
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from adapted_sequential_diffusion import config
 from adapted_sequential_diffusion import ConditionalTransformer, SequentialGaussianDiffusion
 from adapted_sequential_diffusion.fine_tuning import inject_lora
 

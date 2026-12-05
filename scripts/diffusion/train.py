@@ -15,38 +15,22 @@ import math
 from tqdm import tqdm
 
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from adapted_sequential_diffusion.sequential_diffusion import (
     ConditionalTransformer,
     SequentialGaussianDiffusion,
     Trainer,
 )
-import config.config as config
+from adapted_sequential_diffusion import config
 
-def get_dim_mults_for_size(height, width):
-    """
-    Determine appropriate dimension multipliers for UNet based on input dimensions.
-    The dimensions must be divisible by the maximum downsampling factor.
-    
-    Args:
-        height: Height of input
-        width: Width of input
-        
-    Returns:
-        Tuple of dimension multipliers suitable for the input size
-    """
-    # Calculate the maximum downsampling factor possible
-    min_dim = min(height, width)
-    
-    if min_dim >= 32:
-        return config.DIM_MULTS_LARGE  # Standard for large inputs
-    elif min_dim >= 16:
-        return config.DIM_MULTS_MEDIUM  # For medium inputs
-    elif min_dim >= 8:
-        return config.DIM_MULTS_SMALL   # For small inputs
-    elif min_dim >= 4:
-        return config.DIM_MULTS_TINY    # For very small inputs
-    else:
-        return config.DIM_MULTS_MINIMAL # Minimal case
+def lr_schedule_epochs(epochs):
+    """Split the epochs into linear warm-up and one cosine decay that ends at the last epoch."""
+    warmup = round(config.WARMUP_FRACTION * epochs) if config.USE_WARM_UP else 0
+    return warmup, max(1, epochs - warmup)
+
 
 def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, save_timesteps=None, num_features=None, window_start=0, window_length=None, conditioning_path=None, conditioning_length=None, checkpoint_path=None, skip_training=False, cli_args=None):
     """
@@ -238,6 +222,11 @@ def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, s
             except OSError:
                 print(f"Warning: unable to write git diff to {diff_record}")
 
+    # Use epochs from argument or config; the learning-rate schedule follows the epoch count
+    if epochs is None:
+        epochs = config.EPOCHS
+    warmup_epochs, cosine_epochs = lr_schedule_epochs(epochs)
+
     # Persist CLI arguments and config snapshot for reproducibility
     run_record = os.path.join(model_dir, "run_config.json")
     config_snapshot = {k: getattr(config, k) for k in dir(config) if k.isupper()}
@@ -246,6 +235,7 @@ def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, s
         "commit_dirty": git_info["dirty"],
         "cli_args": cli_args if cli_args is not None else {},
         "config": config_snapshot,
+        "lr_schedule": {"epochs": epochs, "warmup_epochs": warmup_epochs, "cosine_epochs": cosine_epochs},
     }
     try:
         with open(run_record, "w") as f:
@@ -283,10 +273,6 @@ def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, s
     if conditioning_length < 0 or conditioning_length > seq_len:
         raise ValueError("conditioning_length must be between 0 and the sequence length")
 
-    # Use epochs from argument or config
-    if epochs is None:
-        epochs = config.EPOCHS
-    
     # Initialize sequential transformer model
     model = ConditionalTransformer(
         seq_len=seq_len,
@@ -328,11 +314,10 @@ def train_model(data_path, seed=None, num_samples=None, gpu_id=0, epochs=None, s
         adamw_weight_decay=config.WEIGHT_DECAY,
         cosine_scheduler=config.USE_COSINE_SCHEDULER,
         warm_up=config.USE_WARM_UP,
-        warmup_iters=config.WARMUP_STEPS,
-        T_0=config.COSINE_CYCLE_LENGTH,
-        T_mult=config.T_MULT,
+        warmup_iters=warmup_epochs,
+        T_0=cosine_epochs,
         eta_min=config.COSINE_LR_MIN,
-        cosine_steps=config.COSINE_STEPS,
+        cosine_steps=cosine_epochs,
         gradient_accumulate_every=config.GRADIENT_ACCUMULATION,
         ema_decay=config.EMA_DECAY,
         split_batches=config.SPLIT_BATCHES,

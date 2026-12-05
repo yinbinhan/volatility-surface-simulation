@@ -12,7 +12,7 @@ The residual discount error (b vs true r) is O(q*tau) ~ 0.1% of price and ignore
 
 tau uses calendar days / 365 (matches OptionMetrics ACT/365 IV basis; same tau later in BS).
 
-CLI:  python implied_rate.py --data-root <om_root> --start-year 2017 --end-year 2022 \
+CLI:  python -m hedging.implied_rate --data-root <om_root> --start-year 2017 --end-year 2022 \
           --out data/implied_rate.csv --self-check
 """
 from __future__ import annotations

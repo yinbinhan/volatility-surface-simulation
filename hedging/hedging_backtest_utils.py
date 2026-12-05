@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from hedging import HedgePanel, UNDERLYING_CP_FLAG, UNDERLYING_OPTIONID
+from hedging.hedging import HedgePanel, UNDERLYING_CP_FLAG, UNDERLYING_OPTIONID
 
 
 MONEYNESS_GRID = np.array(
@@ -50,7 +50,11 @@ def _bilinear_interp(
     m_query: np.ndarray,
     tau_query: np.ndarray,
 ) -> np.ndarray:
-    """Interpolate scenario surfaces on a regular moneyness-maturity grid."""
+    """Interpolate scenario surfaces on a regular moneyness-maturity grid.
+
+    Queries outside the grid are extrapolated linearly from the edge cell
+    (Cont and Vuletic 2025, Section 4.1).
+    """
 
     n_scenarios, n_m, n_tau = surfaces.shape
     n_contracts = m_query.shape[1]
@@ -58,9 +62,7 @@ def _bilinear_interp(
     scenario_idx = np.arange(n_scenarios)
 
     for contract_idx in range(n_contracts):
-        tau_value = float(
-            np.clip(tau_query[contract_idx], tau_grid[0], tau_grid[-1])
-        )
+        tau_value = float(tau_query[contract_idx])
         tau_idx = int(
             np.clip(np.searchsorted(tau_grid, tau_value) - 1, 0, n_tau - 2)
         )
@@ -69,9 +71,7 @@ def _bilinear_interp(
         )
         tau_weight_low = 1.0 - tau_weight_high
 
-        m_value = np.clip(
-            m_query[:, contract_idx], m_grid[0], m_grid[-1]
-        )
+        m_value = np.asarray(m_query[:, contract_idx], dtype=float)
         m_idx = np.clip(np.searchsorted(m_grid, m_value) - 1, 0, n_m - 2)
         m_width = m_grid[m_idx + 1] - m_grid[m_idx]
         m_weight_high = (m_value - m_grid[m_idx]) / m_width
@@ -415,8 +415,13 @@ def scenarios_to_solver_arrays(
     r: float = 0.0,
     m_grid: np.ndarray = MONEYNESS_GRID,
     tau_grid: np.ndarray = TAU_GRID,
+    settle: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Reprice contracts under surface scenarios and return P&L changes."""
+    """Reprice contracts under surface scenarios and return P&L changes.
+
+    With settle=True the next date is expiry, and each contract is valued at
+    its exact payoff under the scenario spot.
+    """
 
     spots_next = np.asarray(spots_next, dtype=float)
     iv_next = np.asarray(iv_next, dtype=float)
@@ -427,13 +432,21 @@ def scenarios_to_solver_arrays(
     strikes = all_contracts["strike"].to_numpy(dtype=float)
     taus = all_contracts["tau"].to_numpy(dtype=float)
 
-    m_query = strikes[None, :] / spots_next[:, None]
-    sigmas = _bilinear_interp(
-        iv_next, m_grid, tau_grid, m_query, taus
-    )
-    prices_next = _bs_price(
-        spots_next, strikes, taus, sigmas, cp_flags, r
-    )
+    if settle:
+        is_call = np.array([flag.startswith("C") for flag in cp_flags], dtype=bool)[None, :]
+        prices_next = np.where(
+            is_call,
+            np.maximum(spots_next[:, None] - strikes[None, :], 0.0),
+            np.maximum(strikes[None, :] - spots_next[:, None], 0.0),
+        )
+    else:
+        m_query = strikes[None, :] / spots_next[:, None]
+        sigmas = _bilinear_interp(
+            iv_next, m_grid, tau_grid, m_query, taus
+        )
+        prices_next = _bs_price(
+            spots_next, strikes, taus, sigmas, cp_flags, r
+        )
 
     n_targets = len(target_contracts)
     target_next = prices_next[:, :n_targets].sum(axis=1)
